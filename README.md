@@ -29,7 +29,7 @@ npx -y @vibefoundry/vibe-shield@latest scan .
 - 🛡️ **[vibe-shield](https://github.com/avivgerz-hue/vibe-shield)** — Security Scanner for AI Code · `npx -y @vibefoundry/vibe-shield@latest scan .`
 - 👻 **[ghost-qa](https://github.com/avivgerz-hue/ghost-qa)** — Autonomous Headless Browser QA · `npx -y ghost-qa@latest test http://localhost:3000`
 
-**Grok Build — planned integration; compatibility has not yet been verified.**
+**[Grok Build](#grok-build)** · Review a code change with a manually installed terminal skill.
 
 vibe-shield is a **static security scanner** plus an **Agent Skill** that helps Claude Code, Codex, Cursor and Windsurf audit before they say *“done”*.
 
@@ -127,18 +127,19 @@ npx -y github:avivgerz-hue/vibe-shield#v2 init --agents all
 > scope. The package ships a prebuilt `dist/`, needs **no TypeScript**, and
 > starts in milliseconds.
 
-## Supported Coding Agents (1-Command Setup)
+## Coding agent setup
 
-Run this from the repository you want to protect (Node.js and Git required):
+For agents with an installer selector, run this from the repository you want to protect (Node.js and Git required):
 
 ```bash
 npx -y github:avivgerz-hue/vibe-shield#v2 init --agents all
 ```
 
-To configure selected agents, substitute a comma-separated list such as `--agents claude,cursor,zed`:
+To configure a subset of the `init` integrations, use a comma-separated list such as `--agents claude,cursor,zed`:
 
-| Agent | Selector | Native integration |
+| Agent | Selector | Integration |
 | --- | --- | --- |
+| [**Grok Build**](#grok-build) | Manual | `.grok/skills/vibe-shield/SKILL.md` (terminal skill only) |
 | Claude Code | `claude` | `.mcp.json`, `CLAUDE.md`, `.claude/skills/vibe-shield/SKILL.md`, `.claude-plugin/plugin.json` |
 | OpenCode | `opencode` | `opencode.json` MCP and `AGENTS.md` |
 | OpenAI Codex CLI / universal agents | `codex` | `AGENTS.md` and `.agents/skills/vibe-shield/SKILL.md` |
@@ -149,6 +150,18 @@ To configure selected agents, substitute a comma-separated list such as `--agent
 | Zed | `zed` | `.zed/settings.json` context server |
 
 The existing `--agent claude|cursor|generic|all` remains supported. The shared `.mcp.json`, ignore file, and (unless `--no-workflow` is set) CI workflow are also installed. JSON configuration is merged by server name; malformed JSON or JSON with comments is left untouched and reported. Existing instructions are appended only once, and existing files are not overwritten without `--force`. Restart the relevant editor or reload its configuration after setup.
+
+### Grok Build
+
+Create `.grok/skills/vibe-shield/` in your project and copy this repository’s [`SKILL.md`](SKILL.md) into it. This adds instructions only. CLI and MCP setup are separate. Review the files before replacing an existing copy.
+
+Start a fresh [Grok Build terminal session](https://docs.grok.com/build/features/skills-plugins-marketplaces) at the project root. Look for `/vibe-shield` in the command list and try this request.
+
+```text
+/vibe-shield Review the current diff for accidentally exposed secrets. Redact values and report file locations without editing.
+```
+
+The project copy was checked against the source. Loading and execution in Grok Build remain unverified.
 
 ## 🧠 Why AI code needs its own scanner
 
