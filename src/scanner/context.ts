@@ -499,6 +499,16 @@ export async function detectProject(rootDir: string, options: DetectProjectOptio
   const skip = options.skip ?? (() => false);
   let sqlFilesRead = 0;
   const sourceModules: SourceModule[] = [];
+  // Reserve the byte budget in traversal order. Overlap reads with the
+  // directory walk, then consume each batch in the same deterministic order.
+  const pending: Promise<SourceModule | null>[] = [];
+  const flushModules = async (): Promise<void> => {
+    for (const module of await Promise.all(pending)) {
+      if (module) sourceModules.push(module);
+      else clientGraphIncomplete = true;
+    }
+    pending.length = 0;
+  };
   let clientGraphBytes = 0;
   let clientGraphIncomplete = false;
   let hasGlobalAuthMiddleware = false;
@@ -528,11 +538,14 @@ export async function detectProject(rootDir: string, options: DetectProjectOptio
         try {
           const file = path.join(dir, entry.name);
           const size = (await fs.stat(file)).size;
-          if (size > 512 * 1024 || sourceModules.length >= 10000 || clientGraphBytes + size > 20 * 1024 * 1024) clientGraphIncomplete = true;
+          if (size > 512 * 1024 || sourceModules.length + pending.length >= 10000 || clientGraphBytes + size > 20 * 1024 * 1024) clientGraphIncomplete = true;
           else {
-            const content = await fs.readFile(file, 'utf8');
             clientGraphBytes += size;
-            sourceModules.push({ path: entryRel, code: maskComments(content, detectLanguage(entryRel, entry.name, extensionOf(entry.name))) });
+            pending.push(fs.readFile(file, 'utf8').then(content => ({
+              path: entryRel,
+              code: maskComments(content, detectLanguage(entryRel, entry.name, extensionOf(entry.name))),
+            })).catch(() => null));
+            if (pending.length >= 16) await flushModules();
           }
         } catch { clientGraphIncomplete = true; }
       }
@@ -562,6 +575,7 @@ export async function detectProject(rootDir: string, options: DetectProjectOptio
   };
 
   await walk(rootDir, 0);
+  await flushModules();
 
   const configText = await readTextIfExists(path.join(rootDir, 'tsconfig.json')) ?? await readTextIfExists(path.join(rootDir, 'jsconfig.json'));
   const parsedConfig = configText ? tolerantJsonParse(configText) as { compilerOptions?: { baseUrl?: string; paths?: Record<string, string[]> } } | null : null;

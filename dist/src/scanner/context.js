@@ -487,6 +487,18 @@ async function detectProject(rootDir, options = {}) {
     const skip = options.skip ?? (() => false);
     let sqlFilesRead = 0;
     const sourceModules = [];
+    // Reserve the byte budget in traversal order. Overlap reads with the
+    // directory walk, then consume each batch in the same deterministic order.
+    const pending = [];
+    const flushModules = async () => {
+        for (const module of await Promise.all(pending)) {
+            if (module)
+                sourceModules.push(module);
+            else
+                clientGraphIncomplete = true;
+        }
+        pending.length = 0;
+    };
     let clientGraphBytes = 0;
     let clientGraphIncomplete = false;
     let hasGlobalAuthMiddleware = false;
@@ -522,12 +534,16 @@ async function detectProject(rootDir, options = {}) {
                 try {
                     const file = path.join(dir, entry.name);
                     const size = (await node_fs_1.promises.stat(file)).size;
-                    if (size > 512 * 1024 || sourceModules.length >= 10000 || clientGraphBytes + size > 20 * 1024 * 1024)
+                    if (size > 512 * 1024 || sourceModules.length + pending.length >= 10000 || clientGraphBytes + size > 20 * 1024 * 1024)
                         clientGraphIncomplete = true;
                     else {
-                        const content = await node_fs_1.promises.readFile(file, 'utf8');
                         clientGraphBytes += size;
-                        sourceModules.push({ path: entryRel, code: (0, text_1.maskComments)(content, detectLanguage(entryRel, entry.name, (0, exports.extensionOf)(entry.name))) });
+                        pending.push(node_fs_1.promises.readFile(file, 'utf8').then(content => ({
+                            path: entryRel,
+                            code: (0, text_1.maskComments)(content, detectLanguage(entryRel, entry.name, (0, exports.extensionOf)(entry.name))),
+                        })).catch(() => null));
+                        if (pending.length >= 16)
+                            await flushModules();
                     }
                 }
                 catch {
@@ -563,6 +579,7 @@ async function detectProject(rootDir, options = {}) {
         }
     };
     await walk(rootDir, 0);
+    await flushModules();
     const configText = await readTextIfExists(path.join(rootDir, 'tsconfig.json')) ?? await readTextIfExists(path.join(rootDir, 'jsconfig.json'));
     const parsedConfig = configText ? tolerantJsonParse(configText) : null;
     const clientReachablePaths = (0, client_graph_1.clientReachableModules)(sourceModules, parsedConfig?.compilerOptions);
