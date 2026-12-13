@@ -29,7 +29,7 @@ npx -y @vibefoundry/vibe-shield@latest scan .
 - 🛡️ **[vibe-shield](https://github.com/avivgerz-hue/vibe-shield)** — Security Scanner for AI Code · `npx -y @vibefoundry/vibe-shield@latest scan .`
 - 👻 **[ghost-qa](https://github.com/avivgerz-hue/ghost-qa)** — Autonomous Headless Browser QA · `npx -y ghost-qa@latest test http://localhost:3000`
 
-**[Grok Build](#grok-build)** · Review a code change with a manually installed terminal skill.
+**[Grok Build](#grok-build)** · Review a code change in the terminal or Agents Window.
 
 vibe-shield is a **static security scanner** plus an **Agent Skill** that helps Claude Code, Codex, Cursor and Windsurf audit before they say *“done”*.
 
@@ -139,7 +139,7 @@ To configure a subset of the `init` integrations, use a comma-separated list suc
 
 | Agent | Selector | Integration |
 | --- | --- | --- |
-| [**Grok Build**](#grok-build) | Manual | `.grok/skills/vibe-shield/SKILL.md` (terminal skill only) |
+| [**Grok Build**](#grok-build) | `scripts/install-grok.mjs` | Terminal skill or Agents Window skill with `--window` |
 | Claude Code | `claude` | `.mcp.json`, `CLAUDE.md`, `.claude/skills/vibe-shield/SKILL.md`, `.claude-plugin/plugin.json` |
 | OpenCode | `opencode` | `opencode.json` MCP and `AGENTS.md` |
 | OpenAI Codex CLI / universal agents | `codex` | `AGENTS.md` and `.agents/skills/vibe-shield/SKILL.md` |
@@ -153,15 +153,25 @@ The existing `--agent claude|cursor|generic|all` remains supported. The shared `
 
 ### Grok Build
 
-Create `.grok/skills/vibe-shield/` in your project and copy this repository’s [`SKILL.md`](SKILL.md) into it. This adds instructions only. CLI and MCP setup are separate. Review the files before replacing an existing copy.
+From a checkout of [this repository](https://github.com/avivgerz-hue/vibe-shield), run the installer with Node.js 20+ and the path to your existing app. Choose the surface you use.
 
-Start a fresh [Grok Build terminal session](https://docs.grok.com/build/features/skills-plugins-marketplaces) at the project root. Look for `/vibe-shield` in the command list and try this request.
+```sh
+# Terminal UI
+node scripts/install-grok.mjs "/path/to/app"
+
+# Agents Window
+node scripts/install-grok.mjs --window "/path/to/app"
+```
+
+The [Terminal UI](https://docs.grok.com/build/features/skills-plugins-marketplaces) reads `.grok/skills/vibe-shield/`. The [Agents Window](https://docs.grok.com/build/agents-window/skills) reads `.agents/skills/vibe-shield/`, a path shared with other agents. The installer copies the canonical [`SKILL.md`](SKILL.md). It does not register MCP servers or install CLI dependencies.
+
+Add `--check` to either command to verify an installation without writing files. A matching copy is safe to reinstall. If the contents differ, review the existing directory before moving it aside. Open a new session in the app root and look for `/vibe-shield` in the slash menu. Try this request.
 
 ```text
 /vibe-shield Review the current diff for accidentally exposed secrets. Redact values and report file locations without editing.
 ```
 
-The project copy was checked against the source. Loading and execution in Grok Build remain unverified.
+Run `node --test scripts/test-grok.mjs` to check both installation paths and conflict handling offline. Live Grok Build activation and execution remain unverified.
 
 ## 🧠 Why AI code needs its own scanner
 
