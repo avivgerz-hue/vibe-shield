@@ -153,10 +153,15 @@ async function discoverFiles(rootDir, options = { rootDir }) {
     const explicitTargets = Boolean(options.paths?.length);
     const includeTests = options.includeTests ?? explicitTargets;
     const includeDocs = options.includeDocs ?? explicitTargets;
-    const loadIgnoreFiles = async (dir) => {
+    const loadIgnoreFiles = async (dir, entries) => {
         if (options.useGitignore === false)
             return;
+        // Reuse the directory listing to avoid failed opens in every source folder.
+        // Case-fold only the prefilter so the filesystem still decides exact matches.
+        const present = entries && new Set(entries.map(entry => entry.name.toLowerCase()));
         for (const name of IGNORE_FILE_NAMES) {
+            if (present && !present.has(name.toLowerCase()))
+                continue;
             // `--no-shield-ignore` lets CI scan the fixtures this repo excludes.
             if (name === '.vibe-shieldignore' && options.useShieldIgnore === false)
                 continue;
@@ -171,7 +176,6 @@ async function discoverFiles(rootDir, options = { rootDir }) {
         }
     };
     const walk = async (dir) => {
-        await loadIgnoreFiles(dir);
         let entries;
         try {
             entries = await node_fs_1.promises.readdir(dir, { withFileTypes: true });
@@ -179,6 +183,7 @@ async function discoverFiles(rootDir, options = { rootDir }) {
         catch {
             return;
         }
+        await loadIgnoreFiles(dir, entries);
         for (const entry of entries) {
             const absolutePath = path.join(dir, entry.name);
             const relativePath = toPosix(path.relative(root, absolutePath));
